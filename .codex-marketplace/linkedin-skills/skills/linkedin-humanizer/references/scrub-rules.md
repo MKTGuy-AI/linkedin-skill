@@ -55,6 +55,30 @@ Rules of application:
 
 Real model leakage. No human writer ever produces these. Every detector agrees. No defense exists.
 
+These catalogs run as code in `lib/tells.py` (`scripts/tells.py`). The group names below are the
+names there; `tests/test_tells.py` fails when a group here is renamed or removed without the code.
+
+### Invisible characters (delete; keep real emoji sequences)
+
+Characters that render as nothing but survive copy-paste: chat-UI leakage, watermark channels, or
+text smuggled into a draft. No reader sees them; some filters and every byte-level diff do. Delete
+them. The exceptions are the format characters that real emoji are built from.
+
+```python
+INVISIBLE_CLASSES = {
+    "zero-width":         "U+200B, U+200C, U+2060, U+FEFF (BOM), U+180E",
+    "zero-width-joiner":  "U+200D, except between two pictographs (family / profession emoji)",
+    "bidi-control":       "U+200E, U+200F, U+061C, U+202A-202E, U+2066-2069",
+    "tag-character":      "U+E0000-E007F, except inside a subdivision flag (after U+1F3F4)",
+    "variation-selector": "U+FE00-FE0F, U+E0100-E01EF, except VS15/VS16 after an emoji or keycap base",
+    "soft-hyphen":        "U+00AD",
+    "annotation":         "U+FFF9-FFFB, U+034F",
+    "blank-lookalike":    "U+3164, U+2800, U+115F, U+1160, U+FFA0 (render blank, pass as text)",
+    "odd-space":          "U+00A0, U+2000-200A, U+202F, U+205F, U+3000 -> a plain space (warning, not blocker)",
+}
+# `scripts/tells.py --fix` removes these and straightens curly quotes. It changes no word, dash or line break.
+```
+
 ### AI tool markers (delete entirely + flag)
 
 ```python

@@ -123,6 +123,8 @@ Every formula earns a primary reaction: comments, reposts, likes, or saves (see 
 
 **Voice profile.** If the author's Voice Profile (see *Before you start*) has `filled: yes`, open that file and read all of it before drafting, and respect the CTA and link style it records when picking CTA types. If it is not filled, mention once that `linkedin-humanizer --mode profile` can learn it from a few posts, then use the generic voice rules.
 
+**Your own results before anyone's benchmark.** If the memory folder holds **outcomes.md**, run `python3 "${CLAUDE_SKILL_DIR}/../../scripts/outcomes.py" report --metric <the week's main goal: comments, saves, reposts or reactions> --plugin-data "${CLAUDE_PLUGIN_DATA}"` (and `--by pillar` once). A formula at 1.3x or more of the author's own median over 3+ posts earns a slot this week; one at 0.7x or less over 3+ posts gives its slot to a sibling formula with the same goal. Groups marked "too few to say" change nothing: say so rather than reading a pattern into one post. Show the line you acted on in the plan ("F7: 1.6x your median comments over 4 posts"). Fewer than 6 logged posts in total: mention once that logging a post's numbers 48h after it goes out (`outcomes.py log`) is what makes this step work, then plan from the tables below.
+
 1. Gather inputs. Ask user for theme, audience, pillar preferences if not provided.
 2. Validate pillar mix sums to 100%; warn if any pillar >60%.
 3. For each posting day, pick:

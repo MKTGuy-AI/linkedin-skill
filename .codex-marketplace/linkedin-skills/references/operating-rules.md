@@ -53,6 +53,9 @@ PYTHONPATH="$B" python3 -c 'import lib; print(lib.publish(kind="post", draft_tex
 
 # where the author's memory is, and which Voice Profile and Story Bank to read
 python3 "$B/scripts/memory.py" where --plugin-data "<the skill's CLAUDE_PLUGIN_DATA path>"
+
+# count the mechanical AI tells in a draft (no install); --fix for invisible chars and curly quotes
+python3 "$B/scripts/tells.py" --file draft.md --kind post    # or comment / reply
 ```
 
 `.env` is read from the working folder. Keys and what each unlocks are in

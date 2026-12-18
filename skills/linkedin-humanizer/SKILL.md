@@ -117,7 +117,16 @@ what a severe rule forbids.
 
 The scrub pass applies tiered catalogs to delete or replace AI tells. The unit of judgement is the **paragraph, not the word**: count markers per paragraph, rewrite the paragraph at 3+, leave a single marker alone unless it is a reveal bridge or forensic leakage. Full regex source, replacement maps, and detection functions live in `references/scrub-rules.md`; load that file when actually executing the scrub.
 
-**FORENSIC tier** (always on): real model leakage no human produces. Covers AI tool markers (oaicite, contentReference, turn0search0, attached_file, grok_card), knowledge-cutoff disclaimers ("As of my last update..."), phrasal templates ([Your Name], 2025-XX-XX), em dash density above 1 per 100 words, and outline-formula closers ("Despite its X... Looking ahead...").
+**Count by code, then rewrite by judgement.** Before touching the text, run the scanner on it:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/../../scripts/tells.py" --file draft.md            # --kind comment | reply for those
+python3 "${CLAUDE_SKILL_DIR}/../../scripts/tells.py" --file draft.md --fix > draft.clean.md
+```
+
+It runs the forensic and strict catalogs of `references/scrub-rules.md` as code (standard library, no install) and prints each paragraph's marker count with the action (`LEAVE` / `REPLACE_WEAKEST` / `REPLACE` / `REWRITE_PARAGRAPH`), every one-hit scrub, the em dash excess, triads, fragments and invisible characters. Use its counts instead of counting by eye: a miscount is how the same draft passes one run and fails the next. `--fix` applies only what carries no meaning (invisible characters, odd spaces, curly quotes); always apply it. Everything else it reports is input to the rewrite, which stays a judgement call in the author's register. Run it again on the rewrite before Pass 4: a rewrite that raises a paragraph's count has added tells. It does not score voice, sensory detail or truth, and its verdict is not a detector score.
+
+**FORENSIC tier** (always on): real model leakage no human produces. Covers invisible characters (zero-width, bidi controls, Unicode tag characters, stray variation selectors: removed by `scripts/tells.py --fix`, real emoji sequences kept), AI tool markers (oaicite, contentReference, turn0search0, attached_file, grok_card), knowledge-cutoff disclaimers ("As of my last update..."), phrasal templates ([Your Name], 2025-XX-XX), em dash density above 1 per 100 words, and outline-formula closers ("Despite its X... Looking ahead...").
 
 **STRICT tier** (default on): what readers and the slop filter react to. Covers punctuation normalization (curly to straight quotes, `--` to a comma or rewrite; excess em dashes to comma, colon or parentheses, never a period), the durable 2026 vocabulary set scored by density (significant, crucial, notably, particularly, comprehensive, insights, robust, leverage, foster, landscape, nuanced, multifaceted, holistic, streamline, elevate, empower), grammatical markers (nominalisations, sentence-opening "-ing" clauses), the 2026 LinkedIn layer (quietly, matters, compound, signal, "the work", "built different", load-bearing, "doing the heavy lifting", "let that sink in", "that's the real story"), reveal bridges measured reach-negative ("The result?" -4.8%, "It's not X, it's Y" -4.9%, "Stop X, start Y" -6.7%, "Here's what/how" -4.3%), all 6 forms of negative parallelism, stacked or perfectly parallel triads and any 3rd triad in a post, and cliché closer tells ("What do you think?", "Tag someone who needs this").
 
@@ -208,6 +217,7 @@ See `references/examples.md` for worked examples.
 - `sub-skills/judge.md` — clean-context judge, pass rule, 3-round cap (`--mode judge`); brief and verdict via `../../scripts/judge.py`, statistics via `../../scripts/voice_stats.py`
 - `sub-skills/learn-from-edits.md` — draft vs published final, gold posts, dated rubric amendments on yes (`--mode learn`)
 - `sub-skills/voice-profile.md` — build/update the user's Voice & Brand Profile (`--mode profile`); the filled **voice-profile.md** in the author's memory folder (`../../references/memory.md`) is then read by every writing skill so drafts match the user's real voice
+- `../../scripts/tells.py` (code: `../../lib/tells.py`) — deterministic scanner for the countable half of Pass 1 and the audit: per-paragraph marker density and action, one-hit scrubs, em dash cap, triads, fragments, format checks, invisible characters; `--fix` for the meaning-free fixes, `--json` for a machine-readable report
 - `scripts/test_detectors.py` — runs the parallel detector test (supports `--demo` for offline mode)
 - Detector-script deps (`requests`, `python-dotenv`) come from the bundle's root `requirements.txt` / `requirements-lock.txt`, not a manifest of their own
 - `scripts/test_detectors.py` is the only code in this bundle that sends your text to third parties: it uploads the draft to each hosted detector you hold a key for. See the disclosure at the top of `sub-skills/detector-tester.md` before running it.

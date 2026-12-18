@@ -99,12 +99,17 @@ The repo ships a `.claude/skills/` mirror of symlinks, so Claude Code finds all 
 
 **On Windows** those symlinks check out as twelve one-line text files unless git can create
 them, which needs Developer Mode or an elevated shell plus `git config core.symlinks true`.
-Without that, a plain clone loads no skills at all. Either clone with symlinks enabled, or
-replace the mirror with directory junctions, which need no admin rights:
+Without that, a plain clone loads no skills at all. One command checks and repairs the
+mirror with directory junctions, which need no admin rights:
 
-```cmd
-for /d %s in (skills\*) do mklink /J .claude\skills\%~nxs ..\..\%s
+```bash
+python scripts/link_skills.py --check   # which skills would not load, exit 1 if any
+python scripts/link_skills.py           # replace the stubs with junctions and mark them skip-worktree
+python scripts/link_skills.py --undo    # before deleting or renaming a skill
 ```
+
+A deep clone path can also hit Windows' 260-character limit inside `.codex-marketplace/`;
+`git config --global core.longpaths true` before cloning avoids it.
 
 ### Hermes Agent
 
@@ -322,6 +327,10 @@ Generic voice rules get a draft to "fine". Your own rules get it to "sounds like
 **Writing alongside you.** `linkedin-post-writer --mode pair` is for when you write the post yourself. Your lines are never rewritten. Drop a command where you want help: `[FIND: a number on churn]` finds an example or quote and links its source, `[EXPAND]` develops just that point from your own notes, `[CHART: retention by month]` makes a stat, table or checklist card from data in your source. `--mode transcript` turns a voice memo or call transcript into a post built on the phrases you actually said.
 
 **The numbers part.** `python3 scripts/voice_stats.py --draft draft.md` compares a draft with your approved posts: sentence and paragraph length, short and long sentence shares, blank lines, emoji, questions. Same input, same output, so the judge leans on it for the part that needs no taste.
+
+**The tell counts.** `python3 scripts/tells.py --file draft.md` (or `--kind comment` / `reply`) runs the humanizer's forensic and strict catalogs as code: markers per paragraph with the action each count calls for, the one-hit scrubs (reveal bridges, "it's not X, it's Y"), the em dash cap, hollow or stacked triads, fragments, length, the fold, hashtags, links in the body, and invisible characters (zero-width, bidi, Unicode tags) that survive copy-paste. `--fix` removes those characters and straightens curly quotes and changes no word; everything else is left to the rewrite, which needs judgement. The humanizer, the audit and every drafting skill take their counts from it instead of counting by eye, so the same draft gets the same findings every run. It is not a detector score.
+
+**What actually worked for you.** Paste a post's numbers about 48 hours after it goes out and the writer logs them (`python3 scripts/outcomes.py log --ref <post> --formula F7 --impressions 4120 --comments 31 ...`) to `outcomes.md` in your memory. `python3 scripts/outcomes.py report --metric comments` then compares each hook formula with *your own* median post, not someone else's benchmark, and marks anything under three posts as too few to say. The planner reads it before filling the week: a formula that keeps beating your median earns a slot, one that keeps losing gives its slot to a sibling with the same goal.
 
 **Your profile and Story Bank survive updates.** A plugin update replaces the bundle's whole folder, so the skills never write your files into it. Your Voice Profile, Story Bank, rubric and approved posts go to your memory folder: `./linkedin-memory/` in your working folder if you made one, else the plugin's own data folder, which updates leave alone (`LINKEDIN_MEMORY_DIR` in your shell picks another place). A profile or bank you already filled in `references/` keeps being read, including one left in an earlier installed version's folder, and `python3 scripts/memory.py where` shows which file is in use and how to move it. Details: [`references/memory.md`](references/memory.md).
 

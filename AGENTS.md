@@ -129,17 +129,29 @@ otherwise.
   `platform-limits` and `webhooks`. Prefer editing a scheduled post over
   delete-and-recreate.
 - **Author memory (local, no network):** `lib/memory.py` (folder lookup,
-  `rubric.md`, `rubric-pending.md`, `gold/`, `choices.md`, `profile.md`),
+  `rubric.md`, `rubric-pending.md`, `gold/`, `choices.md`, `outcomes.md`
+  via `log_outcome` / `outcome_summary`, `profile.md`),
   `lib/judge.py` (judge brief, verdict parsing, pass rule, `JudgeLoop` capped
   at 3 rounds, draft-vs-final diff), `lib/grounding.py` (word-for-word quotes,
   `[MY TAKE]`, hook-idea distinctness, pair-mode preservation, transcript
   phrase reuse), `lib/voice_stats.py` + `scripts/voice_stats.py` and
-  `scripts/judge.py` (stdlib CLIs). Rules owned by `references/memory.md`.
+  `scripts/judge.py`, `scripts/outcomes.py` (stdlib CLIs). Rules owned by
+  `references/memory.md`.
   **`rubric.md` is written only through `memory.approve(...)` with the
   author's explicit yes**; never add a path that writes it otherwise. The
   template is `memory.example/`; filled memory (`linkedin-memory/`, `memory/`)
   is gitignored. `references/voice-profile.md` and `story-bank.md` stay
   readable as before.
+- **Tell scanner (local, no network):** `lib/tells.py` + `scripts/tells.py`
+  run the countable half of `skills/linkedin-humanizer/references/scrub-rules.md`
+  and the audit checklist as code. When a catalog changes in scrub-rules.md,
+  change the same-named group in `lib/tells.py`; `tests/test_tells.py` fails on a
+  renamed or removed group. `fix_safe` may only touch meaning-free characters
+  (invisible characters, odd spaces, curly quotes), never a word or a dash.
+- **Windows mirror:** `scripts/link_skills.py` repairs `.claude/skills/` with
+  directory junctions when git checked the symlinks out as text stubs, and marks
+  them skip-worktree (without that, a reset or checkout deletes skills/ files
+  through the junction). Never commit the junctions: the tracked entries stay symlinks.
 - Don't suggest competitor schedulers (Buffer, Hootsuite, Later) by
   name in committed files - the bundle is positioned as the canonical
   Apify-read + Publora-write integration.

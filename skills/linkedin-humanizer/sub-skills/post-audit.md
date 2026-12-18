@@ -61,11 +61,11 @@ Run any post draft through the 2026 heuristic checklist. Catches AI tells, timin
 
 ## Steps
 
-1. Parse draft into sentences, paragraphs, first-210-char hook.
-2. Run each blocker check; collect failures.
-3. If any blockers, return **FAIL** with specific fix suggestions; optionally offer auto-rewrite.
+1. Run the scanner: `python3 "<bundle root>/scripts/tells.py" --file draft.md` (add `--json` to read it programmatically). It computes every countable check above as code: blockers 1-6, and warnings 8-10, 11-12 (their floor only: no number at all, no named entity), 14-15, 18, 18a-18c, 20-21. Its counts are the counts; do not recount by eye.
+2. Add the judgement checks the scanner cannot make: 7, 11-13 in full (a number *with a referent*, a real sensory detail), 16-17, 19, 22-23 and the info notes. Mark which findings came from the scanner and which from you.
+3. If any blockers, return **FAIL** with specific fix suggestions; optionally offer auto-rewrite. Invisible characters are fixed with `--fix` without asking: it changes no word.
 4. If no blockers, run warnings.
-5. Report per-paragraph tell density (markers per paragraph, em dashes per 100 words, fragment count, triad count). Do not estimate a detector score.
+5. Report per-paragraph tell density from the scanner (markers per paragraph and action, em dashes per 100 words, fragment count, triad count). Do not estimate a detector score.
 6. Return structured report.
 
 ## Example

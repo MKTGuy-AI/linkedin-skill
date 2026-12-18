@@ -76,7 +76,7 @@ def restore_templates(package_references: Path) -> list[str]:
         blob = subprocess.run(["git", "show", f":{tracked}"],
                               cwd=ROOT, capture_output=True, encoding="utf-8")
         if blob.returncode == 0:
-            (package_references / name).write_text(blob.stdout, encoding="utf-8")
+            (package_references / name).write_text(blob.stdout, encoding="utf-8", newline="")  # LF on Windows too
             restored.append(name)
     return restored
 
@@ -96,7 +96,7 @@ def restore_memory_template(package: Path) -> list[str]:
         if blob.returncode == 0:
             target = package / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(blob.stdout, encoding="utf-8")
+            target.write_text(blob.stdout, encoding="utf-8", newline="")  # LF on Windows too
             restored.append(rel)
     return restored
 

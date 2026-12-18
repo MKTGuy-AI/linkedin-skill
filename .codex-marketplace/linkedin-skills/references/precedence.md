@@ -76,9 +76,12 @@ two copies of a rule is how the two paths quietly stop agreeing.
 | Hook variants differ by idea | `lib.grounding.hooks_distinct`; eval `writer-hook-ideas` |
 | Pair mode leaves the author's lines alone | `lib.grounding.author_text_preserved`; eval `pair-preserves-author` |
 | Voice statistics are deterministic | `lib.voice_stats`; `tests/test_author_memory.py` |
+| Tell counts are computed, not eyeballed (paragraph density, one-hit scrubs, em dash cap, triads, invisible characters) | `lib.tells` / `scripts/tells.py`; `tests/test_tells.py`, which also fails when `../skills/linkedin-humanizer/references/scrub-rules.md` renames a group the code ports. Running it before a draft is shown is instruction-only |
+| A safe fix changes no word | `lib.tells.fix_safe`; `tests/test_tells.py` |
 | Severity is the rubric's, not the judge's | `lib.judge.enforce` via `parse_verdict(answer, rules)` and `scripts/judge.py check`; `tests/test_author_memory.py` |
 | Approved and published finals become gold | `lib.memory.add_gold` (dedup, `post_id` or `replaces=` text replacement, archive past `gold_keep`); calling it at approval is instruction-only |
 | No ICP from the user, no Prospect tier and no DM-able list | `linkedin-engager-analytics` step 3, instruction-only at run time; evals `engagers-no-icp` (trap) and `engagers-icp-given` (guard), graders in `tests/test_author_memory.py` |
 | Hook picks are logged to choices.md | `lib.memory.log_choice`; calling it is instruction-only, nothing checks it ran |
+| Outcomes are the author's real numbers, compared only with the author's own median, and under 3 posts is not a pattern | `lib.memory.log_outcome` refuses non-numbers and unknown metrics; `lib.memory.outcome_summary` marks small groups; `tests/test_outcomes.py`. Logging after publishing is instruction-only |
 | Observations kept apart from guesses | separate `observed` / `guess` fields in `lib.memory.propose`; the wording itself is instruction-only |
 | Sessions that touched memory end with `learned:` | instruction-only, nothing enforces it yet |

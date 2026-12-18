@@ -49,6 +49,7 @@ paths to write; `init` creates the folder. In Python:
 | **rubric-pending.md** | proposed rules, `## P-001 · proposed`, with `observed` (what the text shows) kept apart from `guess` (a reason nobody confirmed) | `lib.memory.propose` | the author, at approval time |
 | `gold/` | approved finals, one file each; the newest `gold_keep` (default 20) are read, older ones move to `gold/archive/` | `lib.memory.add_gold` when the author approves a final or pastes back what they published; a published final replaces the approved draft with the same `post_id`, or with the same text (`replaces=`) when there is no id | writer, `scripts/voice_stats.py` (all active), judge (statistics over all active, the newest five in full as examples) |
 | **choices.md** | which hook variant the author picked and their note | `lib.memory.log_choice` | the learning step, as evidence |
+| **outcomes.md** | what each published post did: `## O-001`, then ref, formula, pillar, hours after posting, the counts (impressions, reactions, comments, reposts, saves, ...), source | `lib.memory.log_outcome` / `scripts/outcomes.py log`, from numbers the author pastes or a stats call returns | the planner and the writer, through `scripts/outcomes.py report` (author-relative, groups under 3 posts marked too few) |
 | **voice-profile.md** | the author's Voice & Brand Profile (template: `references/voice-profile.md`) | `linkedin-humanizer --mode profile`, at `lib.memory.profile_target`; the author by hand | every writing skill |
 | **story-bank.md** | the author's Story Bank (template: `references/story-bank.md`) | `linkedin-interviewer`, at `lib.memory.story_bank_target`; the author by hand | every writing skill, the planner |
 | **profile.md** | settings: `pass_max_severe` (0), `pass_max_mild` (5), `gold_keep` (20), `judge_max_rounds` (3, cannot go higher) | the author by hand | judge |
@@ -89,6 +90,7 @@ An approved change to an existing rule is a new dated entry with
 | The author hands over 2-3 posts they wrote by hand, with their sources | reads what was kept, cut, reordered and added (`lib.grounding.source_coverage`), proposes rules | `analysis` |
 | The same kind of hook keeps winning in **choices.md** | proposes a rule | `choice` |
 | The author approves a final, or pastes what they published | the final goes to `gold/` automatically | |
+| The author pastes a post's numbers (or a stats call returns them) 24-72h after it went out | logs them to **outcomes.md**; the planner reads the report. A formula that keeps beating the author's own median over 3+ posts may become a proposal, never a rule by itself | `choice` |
 
 Procedures: `skills/linkedin-humanizer/sub-skills/rubric-setup.md` (first
 rubric) and `skills/linkedin-humanizer/sub-skills/learn-from-edits.md` (after

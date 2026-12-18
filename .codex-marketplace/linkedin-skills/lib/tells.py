@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, asdict
 from statistics import mean
 from typing import Optional
 
-KINDS = ("post", "comment", "reply")
+KINDS = ("post", "comment", "reply", "connect", "dm")
 
 # --------------------------------------------------------------- invisible ---
 # Each class: name -> (predicate over a code point, why it matters).
@@ -232,6 +232,18 @@ COMMENT_OPENERS = [
     r"^thanks for sharing", r"^spot on",
 ]
 REPLY_FORBIDDEN = [r"^(great point|thanks|thank you|100%|well said|so true|exactly|agreed)[!.]*\s*$"]
+# Outreach (connection notes and first DMs to warm leads). The pitch is earned:
+# nothing here may ask for a meeting, offer a demo or quote a price before the
+# person has replied to a message. Public comments that read as dunking on the
+# author are flagged for comment and reply alike.
+PITCH = [r"\b(book|schedule|grab|hop on) (?:a|some) (?:call|meeting|demo|time)\b", r"\b(?:free )?demo\b",
+         r"\bpricing\b", r"\bdiscount\b", r"\bour (?:product|solution|platform|service)s?\b",
+         r"\b15 minutes\b", r"\bquick call\b", r"\blet me know if you'?re interested\b", r"\bcalendly\b"]
+CONNECT_FILLER = [r"^(?:hi|hey|hello)[^.!?\n]{0,30}[,!.]?\s*(?:i'?d love to|i would love to) connect\b",
+                  r"\bexpand (?:my|our) network\b", r"\bi came across your profile\b"]
+DUNK = [r"\byou'?re wrong\b", r"\bthis is wrong\b", r"\bnonsense\b", r"\b(?:terrible|bad) take\b",
+        r"\bclearly you\b", r"\bwith all due respect\b", r"\brespectfully,? no\b",
+        r"\b(?:doesn'?t|don'?t) understand\b", r"\bhave no idea\b", r"\bactually, no\b"]
 PASSIVE_TARGETS = [r"\bwas (\w+ed) by\b", r"\bis being (\w+ed)\b", r"\bhas been (\w+ed)\b",
                    r"\bwill be (\w+ed)\b", r"\bwere (\w+ed) by\b"]
 
@@ -561,6 +573,24 @@ def scan(text: str, kind: str = "post") -> Report:
                 "a named referent; this is only its floor)")
         if not _has_named_entity(text):
             add("warning", "no-named-entity", "No named person, company, tool, place or date")
+    elif kind in ("connect", "dm"):
+        cap = 300 if kind == "connect" else 600
+        if chars > cap:
+            add("blocker" if kind == "connect" else "warning", "length",
+                f"{chars} characters: a {'connection note is capped at 300' if kind == 'connect' else 'first DM over 600 reads like a pitch deck'}")
+        pitch = [_snip(m) for m in _finditer(PITCH, text)]
+        if pitch:
+            add("blocker", "pitch-too-early", "Asks for time, a demo or money before they have replied", pitch,
+                "earn the pitch: reference the exchange, add one useful thing, ask one easy question")
+        if links:
+            add("blocker", "link", f"Link in a {'connection note' if kind == 'connect' else 'first DM'}", links)
+        filler = [_snip(m) for m in _finditer(CONNECT_FILLER, text)]
+        if filler:
+            add("warning", "generic-outreach", "Generic outreach line: cite the comment exchange instead", filler)
+        if text.count("?") > 1:
+            add("warning", "questions", f"{text.count('?')} questions: one easy question is enough")
+        if len(emoji) > 1:
+            add("warning", "emoji", f"{len(emoji)} emoji in outreach", emoji)
     else:
         lo, hi = (200, 350) if kind == "comment" else (0, 350)
         if kind == "comment" and not (lo <= chars <= hi):
@@ -584,6 +614,10 @@ def scan(text: str, kind: str = "post") -> Report:
             add("warning", "emoji", f"{len(emoji)} emoji in a {kind}", emoji)
         if re.match(r"^\s*[\U0001F300-\U0001FAFF\u2600-\u27BF]", text):
             add("warning", "emoji-opener", "Opens with an emoji")
+        dunk = [_snip(m) for m in _finditer(DUNK, text)]
+        if dunk:
+            add("warning", "dunk", "Reads as dunking on the author: disagree with the idea, never the person", dunk,
+                "concede what is right first, then add the fact that changes the picture (T5)")
 
     order = {"blocker": 0, "warning": 1, "info": 2}
     F.sort(key=lambda f: order[f.level])

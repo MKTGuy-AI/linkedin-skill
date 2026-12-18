@@ -54,7 +54,40 @@ Output format (daily report, warm-thread preview, weekly roll-up): see `referenc
 5. **Flag suspicious patterns:**
    - Author replied but also deleted someone else's comment (author is actively moderating, tread carefully)
    - Commenter is in thread self-promoting (your reply shouldn't engage them)
-6. **DM routing:** if thread is dormant but the author engaged meaningfully, draft a DM that references the thread specifically.
+6. **DM routing:** if thread is dormant but the author engaged meaningfully, draft a DM that references the thread specifically. When the memory folder holds an ICP (**icp.md**), only people who fit it get a DM draft; everyone else gets a reply in the thread or nothing (see *Warm leads* below).
+7. **Record results.** For each comment that came from `linkedin-comment-drafter --mode position` (it is in **comment-log.md**), record what it earned: `python3 "${CLAUDE_SKILL_DIR}/../../scripts/takes.py" result --url <post url> --author-replied yes|no --replies N --connection yes|no --plugin-data "${CLAUDE_PLUGIN_DATA}"`. That is what tells the company which of its positions start conversations.
+
+## Warm leads (B2B: from a comment to a conversation)
+
+A reply to the company's comment is the warmest opener LinkedIn has: the person
+chose to talk to you in public. It becomes a lead only when that person fits the
+ICP.
+
+1. **Collect who replied** to the user's position comments (step 2), as JSON:
+   `name`, `title`, `company`, `text` (their reply, word for word), `url` (the
+   thread), `pov` (from **comment-log.md**) and `connected` (true if already a
+   1st-degree connection).
+2. **Filter by the ICP:** `python3 "${CLAUDE_SKILL_DIR}/../../scripts/takes.py" leads --people replies.json --plugin-data "${CLAUDE_PLUGIN_DATA}"`.
+   Only ICP prospects come back as leads; the rest are held, with the reason.
+   No ICP on file: no leads at all. Ask for the ICP; never guess it from the
+   thread or the person's title (`linkedin-engager-analytics`, step 3).
+3. **Reply in the thread first** (`linkedin-reply-handler`) if the thread is
+   still warm. The note or DM follows the public reply, never replaces it.
+4. **Draft the next step**, one per lead:
+   - not connected: a **connection note** under 300 characters that cites the
+     exchange ("your point on return ducts in the attic"), adds nothing to sell,
+     and has no link;
+   - connected: a **first DM** that continues the exchange, adds one useful
+     thing (a field fact from the same position, with its public source if a
+     figure), and asks one easy question.
+   **Earn the pitch:** no meeting request, demo, price or "our product" until
+   the person has replied to a DM. Check every draft:
+   `python3 "${CLAUDE_SKILL_DIR}/../../scripts/tells.py" --text "<draft>" --kind connect` (or `--kind dm`); a `pitch-too-early` or `link` blocker means rewrite.
+5. **Approval card** per lead: who, why they fit the ICP, their words, the
+   draft. Nothing is sent without the user's yes; LinkedIn has no invite or DM
+   API here, so the user sends it by hand.
+6. **Record it:** `takes.py result --url <thread> --connection yes` once the
+   connection is accepted.
 
 ## Warm-reply window
 

@@ -29,6 +29,8 @@ press release. Not a figure from a sales deck, an internal dashboard, or memory.
 - Quote the figure the way the source states it, qualifiers included ("up to",
   "in field tests", "average across 1,200 homes"). Dropping "up to" turns a
   defensible claim into an indefensible one.
+- Named customers, employees and practitioners appear only with their consent
+  (published case, or the user confirms permission); otherwise describe them.
 - No source on file: mark it `[SOURCE?]` in the draft, the same way the writer
   marks `[MY TAKE]`, and ask. Never round a number up or generalise a single
   case into "customers see".
@@ -86,7 +88,7 @@ What it does not require: [common misreading].
 ```
 
 ### B4 — Before/After With the Messy Middle
-Role: economic buyer, champion. Proof: a published case or post.
+Role: economic buyer, champion. Proof: a published case or post. Consent: the customer is named only if the published case names them or the user confirms permission on file; otherwise describe them ("a 40-unit property manager in Ohio").
 ```
 Before: [specific situation, number].
 After: [specific result, number, source].
@@ -132,7 +134,7 @@ Our answers: [link in first comment / one line each].
 Including your own company in "any vendor" is the point.
 
 ### B9 — Practitioner Spotlight
-Role: practitioner, champion. Proof: a named person with their permission.
+Role: practitioner, champion. Proof: a named person with their permission. Consent: ask the user to confirm the person agreed to be named and tagged; the approval card says "consent: confirmed by <user> on <date>". No confirmation, no name.
 ```
 [Name], [role] at [company/crew], [specific thing they did].
 Why it matters: [consequence for the customer].

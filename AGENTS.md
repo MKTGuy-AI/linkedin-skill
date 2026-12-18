@@ -145,7 +145,10 @@ otherwise.
 - **B2B layer (local, no network):** `lib/positions.py` + `scripts/takes.py`
   (position bank `positions.md`, written only through `add_position` on the
   author's yes and only with a public source; `comment-log.md`; `rank_posts`, a
-  deterministic ranker for position comments). Content rules live in
+  deterministic ranker for position comments with buying signals, velocity, ICP
+  tiers from **icp.md** and team coordination; `warm_leads`, `log_result`, `report`).
+  Signal windows live in `references/buying-signals.md` and `SIGNALS`, kept in step
+  by `tests/test_positions.py`. Content rules live in
   `references/b2b-trust-formulas.md`; `memory.example/brand-story.md` ships blank
   and is guarded by `check_no_secrets.py` like the Voice Profile.
 - **Tell scanner (local, no network):** `lib/tells.py` + `scripts/tells.py`

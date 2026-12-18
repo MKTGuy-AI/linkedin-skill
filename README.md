@@ -198,9 +198,15 @@ For a company selling to other businesses, or a team posting about its company. 
 - **Position bank** (`--mode positions`). Built from the company's website and its own posts: each point of view has a stance, one proof and the public link it came from, saved to **positions.md** in your memory only on your yes. Every comment and post takes its figures from there, so a take never states a number the company has not published.
 - **Trust formulas B1-B10** (`references/b2b-trust-formulas.md`): Outcome Ledger, Method in the Open, Standard Decoded, the Messy Middle, Field Note, What We Got Wrong, Cost of Waiting, Questions to Ask Any Vendor, Practitioner Spotlight, Category Point of View. Each is written for one member of the buying committee (economic buyer, technical evaluator, practitioner, procurement, champion), and the file names the four F formulas to use sparingly in B2B.
 - **A B2B edition of the planner**: pillars by committee role (Proof, Method, Field, Point of view, Buying help), every role reached across two weeks, figures with their source link next to each angle.
+- **Buying signals** (`references/buying-signals.md`): the ranker spots recommendation requests, evaluations, stated problems, new initiatives, competitor mentions, relevant hiring and growth events, each with its response window (a recommendation request is worth answering within about 2 hours), and moves live ones to the top. Reactions per hour count too.
+- **ICP first** (`icp.md` in memory): authors are tiered against your ideal customer profile, and the team never doubles up: one company comment per post and per author per day, whoever posts it.
+- **From comment to conversation**: when someone who fits the ICP replies to a position comment, the thread monitor drafts a connection note that cites the exchange, or a first DM. The pitch is earned: `tells.py --kind connect` blocks meeting asks, demos, prices and links until they have replied.
+- **Which positions work**: log what each comment earned, then `takes.py report` shows the author-reply rate per position, per signal and per team member, and flags positions that never start a conversation.
 - **Prospect lists from likes and shares**: engager analytics with `types=("likers", "reshares")` ranks prospects by reshares first, and those prospects' posts become position-comment targets.
 - **B2B metrics**: `outcomes.py` logs `--icp-engagers` and `--meetings` beside impressions, so the planner optimises for the committee, not the crowd.
 - **A brand story slot** (**brand-story.md** in memory, blank): category view, buying committee and one block per business segment. Fill it and the writer, planner and position builder use it.
+
+Comments that disagree are checked for tone (disagree with the idea, never the person), and customers or practitioners are named only with their consent.
 
 Say "B2B plan" to the planner or "find posts to comment on" to the comment drafter.
 

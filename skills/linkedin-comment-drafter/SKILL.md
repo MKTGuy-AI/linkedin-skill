@@ -123,34 +123,58 @@ or a datasheet; not from a deck, a dashboard or memory
 specific comments on the posts its buyers read, each carrying one company point
 of view as an insight, never as a pitch.
 
-1. **Load the bank.** `python3 "${CLAUDE_SKILL_DIR}/../../scripts/takes.py" positions --plugin-data "${CLAUDE_PLUGIN_DATA}"`.
-   Empty: run positions mode first, or say that nothing can be matched yet.
+1. **Load the bank and the ICP.** `python3 "${CLAUDE_SKILL_DIR}/../../scripts/takes.py" positions --plugin-data "${CLAUDE_PLUGIN_DATA}"`
+   and `takes.py icp`. Empty bank: run positions mode first, or say that nothing
+   can be matched yet. No ICP (**icp.md** in memory): say once that authors are
+   tiered only when the posts carry a tier, and that warm leads (step 8) wait
+   for it; offer to fill it from what the user says, and write it only when they
+   confirm the lists.
 2. **Collect candidate posts.** From the user: post URLs, pasted posts, or the
-   prospect list from `linkedin-engager-analytics` (people who liked or reshared
-   the company's posts, `types=("likers", "reshares")`, with the user's ICP);
-   their recent posts are the best targets, tagged `author_tier: prospect`. Fetch
-   bodies with `fetch_post` when a token or connector is there, else ask for the
-   text. Write them as JSON: `url`, `author`, `text`, and when known
-   `author_tier`, `age_hours` or `posted_at`, `comments`, `sponsored`.
-3. **Rank.** `python3 "${CLAUDE_SKILL_DIR}/../../scripts/takes.py" rank --posts posts.json --own "<company names, handles>" --top 10 --plugin-data "${CLAUDE_PLUGIN_DATA}"`.
+   recent posts of people on the prospect list from `linkedin-engager-analytics`
+   (people who liked or reshared the company's posts,
+   `types=("likers", "reshares")`). Fetch bodies with `fetch_post` when a token
+   or connector is there, else ask for the text. Write them as JSON: `url`,
+   `author`, `text`, and when known `author_title`, `author_company` (the ICP
+   tiers the author from these), `age_hours` or `posted_at`, `comments`,
+   `reactions`, `sponsored`.
+3. **Rank.** `python3 "${CLAUDE_SKILL_DIR}/../../scripts/takes.py" rank --posts posts.json --own "<company names, handles>" --competitors "<competitor names>" --top 10 --plugin-data "${CLAUDE_PLUGIN_DATA}"`.
    For each post it gives the action (comment / quick-take / react / skip), the
-   best-fitting position, a template (T1-T3, T8 Position Bridge, T9 Quick Take),
-   a reaction and why. It skips the company's own posts, sponsored and sensitive
-   posts (grief, layoffs, illness), posts already commented on, and halves a
-   position already used on the same author in the last 14 days. Do not argue
-   with a skip on a sensitive post.
+   best-fitting position, any **buying signal** and whether its window is still
+   open (`../../references/buying-signals.md`: a recommendation request is worth
+   answering within about 2 hours, a stated problem within 12), a template, a
+   reaction and why. Score: position fit, freshness, thread size, author ICP
+   tier, reactions per hour, plus the live signal's boost. It skips the
+   company's own posts, sponsored and sensitive posts (grief, layoffs, illness),
+   posts any colleague already commented on, authors a colleague already
+   commented on today, and halves a position already used on the same author in
+   the last 14 days. Do not argue with a skip on a sensitive post. Put live
+   signals at the top of the card: they expire first.
 4. **Draft.** For each `comment`: one full comment (200-350 chars) on the
    suggested template, plus one T9 quick take as an alternative. For each
    `quick-take`: the T9 only. Each carries exactly one position, its proof as
    the source states it, no product name, no link, and must make sense to a
-   reader who never sees the commenter's headline. Run
-   `python3 "${CLAUDE_SKILL_DIR}/../../scripts/tells.py" --text "<draft>" --kind comment` on every draft.
-5. **One approval card for the batch.** Per post: link, author and tier, why it
-   was picked, the position and its source, the drafts, the reaction. `react`
-   rows are listed as "react only". The user approves, edits or drops each line.
+   reader who never sees the commenter's headline. On a signal post, answer the
+   person first (`../../references/buying-signals.md`, "Answer the post, not the pipeline").
+   Disagreement goes to the idea, never the person: concede what is right, then
+   add the fact (T5). Run
+   `python3 "${CLAUDE_SKILL_DIR}/../../scripts/tells.py" --text "<draft>" --kind comment` on every draft; a `dunk` warning means rewrite, not ship.
+5. **One approval card for the batch.** Per post: link, author and ICP tier, the
+   signal and its time left, why it was picked, the position and its source, the
+   drafts, the reaction. `react` rows are listed as "react only". The user
+   approves, edits or drops each line.
 6. **On approval.** React first, then comment: `lib.publish(kind="comment", ..., reaction_type=<chosen>)`;
-   the manual tier hands back copy-paste blocks. Log each one that went out:
-   `takes.py log --url <url> --author "<name>" --pov <POV-id> --template "<T>"`.
+   the manual tier hands back copy-paste blocks. Log each one that went out,
+   with who posted it so the team does not double up:
+   `takes.py log --url <url> --author "<name>" --pov <POV-id> --template "<T>" --signal <signal or nothing> --by "<team member>"`.
+7. **Record what it earned (24-72h later).** From `linkedin-thread-monitor` or
+   the user: `takes.py result --url <url> --author-replied yes|no --replies N --connection yes|no --profile-visit yes|no`.
+   Weekly: `takes.py report --by pov` (and `--by signal`, `--by by`). A position
+   under 5 results is "too few to say"; one with 10+ results and no author reply
+   or connection is flagged to retire: offer to change `active` to `retired` in
+   **positions.md**, on the author's yes.
+8. **Warm leads.** People who reply to these comments are handled by
+   `linkedin-thread-monitor` (warm leads): only those who fit the ICP get a
+   connection note or DM draft.
 
 Cadence: 3-10 position comments a day beat 30 thin ones. Spread them across the
 day; the first 60-90 minutes of a post are when a comment is seen most.

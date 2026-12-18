@@ -14,9 +14,14 @@ buyers already read. This module does the countable half of that:
   same author twice in two weeks.
 - `rank_posts(posts)`: scores candidate posts by fit with a position (topic
   match), freshness (early comments are seen), saturation (a 300-comment thread
-  buries you) and author tier (prospects from `linkedin-engager-analytics`
-  first), skips sensitive and sponsored posts, and suggests the action
+  buries you), velocity (reactions per hour), author tier (ICP fit from
+  **icp.md**, prospects first) and live buying signals
+  (`references/buying-signals.md`), skips sensitive and sponsored posts and
+  authors a colleague already commented on today, and suggests the action
   (comment / quick-take / react / skip), the comment template and a reaction.
+- `warm_leads(people)`: people who replied to a position comment, kept only
+  when they fit the ICP; `log_result` / `report`: what each comment earned,
+  rolled up per position, signal or team member.
 
 The words of the comment stay with `linkedin-comment-drafter --mode position`.
 Ranking is a deterministic aid, not taste: the same posts always rank the same.
@@ -51,6 +56,36 @@ ROLES = ("economic buyer", "technical evaluator", "practitioner", "procurement",
 TIERS = {"prospect": 1.0, "aspirational": 0.9, "peer": 0.7, "other": 0.5}
 UNKNOWN_TIER = 0.6
 REPEAT_DAYS = 14
+MIN_RESULTS = 5      # a position needs this many comments with results before its rate means anything
+
+# Buying signals: references/buying-signals.md is the prose; this table is what runs.
+# (name, level, window in hours, patterns). `competitor` is filled from --competitors.
+SIGNALS = [
+    ("recommendation-request", "high", 2, [
+        r"\bany (?:recommendations?|suggestions?)\b", r"\bcan anyone recommend\b", r"\bwho do you (?:use|recommend)\b",
+        r"\blooking for (?:a|an) (?:good |reliable |solid )?(?:vendor|partner|contractor|consultant|tool|platform|"
+        r"provider|company|firm|solution)\b", r"\brecommend (?:a|an) (?:vendor|contractor|tool|company|firm)\b",
+        r"\bneed (?:a|an) recommendation\b"]),
+    ("evaluation", "high", 24, [
+        r"\balternatives? to\b", r"\bswitching (?:from|to)\b", r"\breplacing our\b", r"\bevaluating\b",
+        r"\bshortlist(?:ed|ing)?\b", r"\bcomparing\b", r"\b\w+ vs\.? \w+", r"\bwhich (?:one|option|vendor) (?:would|should)\b"]),
+    ("problem-statement", "medium", 12, [
+        r"\bstruggling (?:with|to)\b", r"\bkeeps? (?:failing|breaking|happening)\b", r"\bbiggest (?:headache|challenge|problem)\b",
+        r"\bcan'?t (?:figure out|seem to|get)\b", r"\bcomplaints? about\b", r"\bfrustrat(?:ed|ing)\b",
+        r"\bwhat are we missing\b", r"\bdoesn'?t work\b"]),
+    ("initiative", "medium", 48, [
+        r"\bkicking off\b", r"\bRFP\b", r"\brequest for proposals?\b", r"\bplanning (?:our|a|the) (?:next|new)\b",
+        r"\bbudget(?:ing)? for\b", r"\bnext phase\b", r"\bbreaking ground\b", r"\bgroundbreaking\b", r"\bpilot(?:ing)?\b"]),
+    ("competitor", "medium", 48, []),
+    ("hiring", "low", 120, [
+        r"#hiring\b", r"\bwe'?re hiring\b", r"\bhiring (?:a|an|our)\b", r"\bjoin our .{0,30}team\b", r"\bopen role\b"]),
+    ("growth-event", "low", 168, [
+        r"\braised \$?\d", r"\bseries [a-e]\b", r"\bexpanding (?:to|into)\b", r"\bnew (?:facility|office|location|plant|site)\b",
+        r"\bacquired\b", r"\bacquisition\b", r"\bopened (?:our|a) new\b"]),
+]
+BOOST = {"high": 0.20, "medium": 0.12, "low": 0.06}
+SENIOR = re.compile(r"(?i)\b(owner|founder|co-founder|president|ceo|coo|cfo|cto|chief|vp|vice president|"
+                    r"head of|director|partner|principal|general manager|gm)\b")
 
 SENSITIVE = re.compile(r"(?i)\b(passed away|rest in peace|in memoriam|condolences?|funeral|grief|grieving|"
                        r"laid off|lost my job|layoffs?|diagnos\w*|cancer|miscarriage|suicide|"
@@ -112,7 +147,8 @@ def add_position(root, stance: str, proof: str, source: str, topics: Iterable[st
 
 
 # ------------------------------------------------------------ comment log ---
-def log_comment(root, url: str, author: str = "", pov: str = "", template: str = "", by: str = "") -> str:
+def log_comment(root, url: str, author: str = "", pov: str = "", template: str = "", by: str = "",
+                signal: str = "") -> str:
     memory = _memory()
     path = Path(root) / "comment-log.md"
     Path(root).mkdir(parents=True, exist_ok=True)
@@ -120,7 +156,7 @@ def log_comment(root, url: str, author: str = "", pov: str = "", template: str =
         "# Comment log\n\nWhich post got which position, so nothing repeats.\n")
     kid = memory._next_id(body, "K")
     lines = [f"## {kid}", f"- date: {memory.today()}", f"- url: {memory._one_line(url)}"]
-    for key, value in (("author", author), ("pov", pov), ("template", template), ("by", by)):
+    for key, value in (("author", author), ("pov", pov), ("template", template), ("by", by), ("signal", signal)):
         if value:
             lines.append(f"- {key}: {memory._one_line(value)}")
     path.write_text(body.rstrip() + "\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
@@ -200,36 +236,143 @@ def _template(post_text: str, pov: dict, quick: bool) -> str:
     return "T1 Missing-Piece"
 
 
+# ---------------------------------------------------------------------- ICP ---
+def _terms(value: str) -> list[str]:
+    """Comma list. A value still in template brackets ("[e.g. ...]") is empty."""
+    value = (value or "").strip()
+    if not value or value.startswith("["):
+        return []
+    return [t.strip().lower() for t in value.split(",") if t.strip()]
+
+
+def load_icp(root) -> Optional[dict]:
+    """The ICP from icp.md in memory: titles, seniority, industries, keywords,
+    exclude (comma lists). None until it names at least one title or keyword:
+    no ICP means no prospect tier and no warm leads, never a guessed one."""
+    path = Path(root) / "icp.md" if root else None
+    if not path or not path.is_file():
+        return None
+    # Line by line: an empty "- industries:" must stay empty, not borrow the next line.
+    f = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\s*[-*]\s+([a-z_ ]+):[ \t]*(.*)$", line)
+        if m:
+            f.setdefault(m.group(1).strip().replace(" ", "_"), m.group(2).strip())
+    icp = {k: _terms(f.get(k, "")) for k in ("titles", "seniority", "industries", "keywords", "exclude")}
+    return icp if (icp["titles"] or icp["keywords"]) else None
+
+
+def _has(terms: list[str], text: str) -> list[str]:
+    low = text.lower()
+    return [t for t in terms if re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", low)]
+
+
+def icp_tier(person: dict, icp: Optional[dict]) -> tuple[str, str]:
+    """(tier, why) for a person dict with title / company / headline.
+    prospect: an ICP title (or keyword) and, when the ICP lists industries,
+    an industry match too. aspirational: senior, but not an ICP title.
+    other: excluded or no match. unknown: no ICP on file."""
+    if not icp:
+        return "unknown", "no ICP on file (icp.md)"
+    title = str(person.get("title") or person.get("author_title") or "")
+    rest = " ".join(str(person.get(k) or "") for k in ("company", "author_company", "headline"))
+    everything = f"{title} {rest}"
+    if not everything.strip():
+        return "unknown", "no title or company to match against the ICP"
+    ex = _has(icp["exclude"], everything)
+    if ex:
+        return "other", f"excluded: {', '.join(ex)}"
+    t = _has(icp["titles"], title) or _has(icp["keywords"], everything)
+    if t:
+        if icp["industries"]:
+            ind = _has(icp["industries"], everything)
+            if not ind:
+                return "aspirational" if SENIOR.search(title) else "other", \
+                    f"title fits ({', '.join(t)}) but no ICP industry named"
+            return "prospect", f"title {', '.join(t)}; industry {', '.join(ind)}"
+        return "prospect", f"title {', '.join(t)}"
+    sen = _has(icp["seniority"], title)
+    if sen or SENIOR.search(title):
+        return "aspirational", "senior, not an ICP title"
+    return "other", "no ICP match"
+
+
+# ------------------------------------------------------------------ signals ---
+def detect_signals(text: str, competitors: Iterable[str] = ()) -> list[dict]:
+    out = []
+    comp = [c.strip() for c in competitors if c and c.strip()]
+    for name, level, window, pats in SIGNALS:
+        pats = pats if name != "competitor" else [r"(?<!\w)" + re.escape(c) + r"(?!\w)" for c in comp]
+        ev = [m.group(0) for p in pats for m in re.finditer(p, text, re.I)]
+        if ev:
+            out.append({"signal": name, "level": level, "window_hours": window, "evidence": sorted(set(ev))[:3]})
+    return out
+
+
+def velocity(post: dict, hours: Optional[float]) -> float:
+    """Reactions per hour since posting, as a 0-1 score. Unknown is middling."""
+    try:
+        reactions = float(post.get("reactions"))
+    except (TypeError, ValueError):
+        return 0.5
+    if hours is None:
+        return 0.5
+    rate = reactions / max(hours, 0.25)
+    for limit, score in ((50, 1.0), (20, 0.8), (5, 0.6), (1, 0.4)):
+        if rate >= limit:
+            return score
+    return 0.2
+
+
+# ----------------------------------------------------------------- ranking ---
 def rank_posts(posts: list[dict], root=None, own_names: Iterable[str] = (), now: Optional[_dt.datetime] = None,
-               pov_list: Optional[list[dict]] = None, log: Optional[list[dict]] = None) -> list[dict]:
+               pov_list: Optional[list[dict]] = None, log: Optional[list[dict]] = None,
+               competitors: Iterable[str] = (), icp: Optional[dict] = None) -> list[dict]:
     """Rank candidate posts. Each post: url, author, text, and optionally
-    author_title, author_tier (prospect/aspirational/peer/other), age_hours or
-    posted_at (ISO), comments, reactions, sponsored. Returns one row per post,
-    best first, with action, score, position, template, reaction and reasons."""
+    author_title, author_company, author_tier (overrides the ICP tiering),
+    age_hours or posted_at (ISO), comments, reactions, sponsored. Returns one row
+    per post, best first, with action, score, position, signal, template,
+    reaction and reasons.
+
+    Score = 0.35 fit + 0.15 freshness + 0.1 thread size + 0.3 author tier
+    + 0.1 velocity, plus the strongest live buying signal's boost
+    (references/buying-signals.md). Who the author is outweighs how well the
+    words match: with an ICP on file, an author outside it gets at most a
+    quick take."""
     now = now or _dt.datetime.now(_dt.timezone.utc)
     povs = pov_list if pov_list is not None else positions(root)
     log = log if log is not None else comment_log(root)
+    icp = icp if icp is not None else load_icp(root)
+    comps = list(competitors)
     own = {o.strip().lower() for o in own_names if o and o.strip()}
     done_urls = {e.get("url", "").strip() for e in log}
-    recent = set()
+    recent, today_authors = set(), {}
     for e in log:
         try:
             d = _dt.date.fromisoformat(e.get("date", "")[:10])
         except ValueError:
             continue
-        if (now.date() - d).days <= REPEAT_DAYS and e.get("author") and e.get("pov"):
-            recent.add((e["author"].strip().lower(), e["pov"].strip()))
+        a = e.get("author", "").strip().lower()
+        if (now.date() - d).days <= REPEAT_DAYS and a and e.get("pov"):
+            recent.add((a, e["pov"].strip()))
+        if d == now.date() and a:
+            today_authors[a] = e.get("by") or "the team"
     rows = []
     for post in posts:
         text = str(post.get("text") or "")
         url = str(post.get("url") or "").strip()
         author = str(post.get("author") or "").strip()
-        tier_name = str(post.get("author_tier") or "").strip().lower()
+        given = str(post.get("author_tier") or "").strip().lower()
+        if given:
+            tier_name, tier_why = given, "tier given"
+        else:
+            tier_name, tier_why = icp_tier({"title": post.get("author_title"), "company": post.get("author_company"),
+                                            "headline": post.get("author_headline")}, icp)
         tier = TIERS.get(tier_name, UNKNOWN_TIER)
         hours = _age_hours(post, now)
-        row = {"url": url, "author": author, "author_tier": tier_name or "unknown", "age_hours": hours,
+        row = {"url": url, "author": author, "author_tier": tier_name, "tier_why": tier_why, "age_hours": hours,
                "comments": post.get("comments"), "score": 0.0, "action": "skip", "pov": "", "stance": "",
-               "matched": [], "template": "", "reaction": "", "reasons": []}
+               "signal": "", "signal_live": False, "matched": [], "template": "", "reaction": "", "reasons": []}
         skip = None
         if not text.strip():
             skip = "no post text: fetch it or ask the user to paste it"
@@ -241,6 +384,8 @@ def rank_posts(posts: list[dict], root=None, own_names: Iterable[str] = (), now:
             skip = "sponsored post"
         elif SENSITIVE.search(text):
             skip = "sensitive topic: no brand position here (a human, plain comment only, if any)"
+        elif author.lower() in today_authors:
+            skip = f"{today_authors[author.lower()]} already commented on {author} today: one company comment per author per day"
         if skip:
             row["reasons"].append(skip)
             rows.append(row)
@@ -253,32 +398,136 @@ def rank_posts(posts: list[dict], root=None, own_names: Iterable[str] = (), now:
                 hits = hits + [f"(used on {author} in the last {REPEAT_DAYS} days)"]
             if f > best_fit:
                 best, best_fit, best_hits = p, f, hits
-        eligible = best is not None and best_fit >= 0.5
-        fresh, sat = freshness(hours), saturation(post.get("comments"))
-        score = round(0.5 * best_fit + 0.2 * fresh + 0.15 * sat + 0.15 * tier, 3)
+        sigs = detect_signals(text, comps)
+        boost, sig = 0.0, None
+        for s in sigs:
+            live = hours is None or hours <= s["window_hours"]
+            b = BOOST[s["level"]] * (1 if live else 0.25)
+            if b > boost:
+                boost, sig = b, dict(s, live=live)
+        fresh, sat, vel = freshness(hours), saturation(post.get("comments")), velocity(post, hours)
+        score = round(0.35 * best_fit + 0.15 * fresh + 0.1 * sat + 0.3 * tier + 0.1 * vel + boost, 3)
         row.update(score=score, matched=best_hits)
         if best:
             row.update(pov=best["id"], stance=best.get("stance", ""))
+        if sig:
+            row.update(signal=sig["signal"], signal_live=sig["live"])
+            row["reasons"].append(f"signal {sig['signal']} ({'live' if sig['live'] else 'window closed'}, "
+                                  f"{sig['window_hours']}h window: {', '.join(sig['evidence'])})")
         row["reasons"].append(f"fit {best_fit:.2f}" + (f" with {best['id']}" if best else " (no position matches)"))
         row["reasons"].append(f"fresh {fresh:.2f}" + ("" if hours is None else f" ({hours:.0f}h old)"))
         row["reasons"].append(f"thread {sat:.2f}" + ("" if post.get("comments") is None else f" ({post.get('comments')} comments)"))
-        row["reasons"].append(f"author {tier:.2f} ({row['author_tier']})")
-        promo = bool(SELF_PROMO.search(text))
-        if eligible and not promo:
-            quick = score < 0.6
+        row["reasons"].append(f"velocity {vel:.2f}")
+        row["reasons"].append(f"author {tier:.2f} ({tier_name}: {tier_why})")
+        need = 0.25 if (sig and sig["live"]) else 0.5
+        eligible = best is not None and best_fit >= need
+        hiring_only = sig and sig["signal"] == "hiring"
+        promo = bool(SELF_PROMO.search(text)) and not (sig and sig["signal"] != "hiring")
+        if eligible and not promo and not hiring_only:
+            quick = (score < 0.6 and not (sig and sig["live"] and sig["level"] == "high")) \
+                or (icp is not None and tier_name == "other")
+            if icp is not None and tier_name == "other":
+                row["reasons"].append("outside the ICP: a quick take at most")
             row["action"] = "quick-take" if quick else "comment"
-            row["template"] = _template(text, best, quick)
+            row["template"] = "T2 Answer-the-Closing-Question" if sig and sig["signal"] == "recommendation-request" \
+                else _template(text, best, quick)
             row["reaction"] = "PRAISE" if CELEBRATION.search(text) else "INTEREST"
         elif tier_name in ("prospect", "aspirational"):
             row["action"] = "react"
             row["reaction"] = "PRAISE" if CELEBRATION.search(text) else "LIKE"
             row["reasons"].append("no position fits well enough to comment; a reaction keeps you visible to this author")
         else:
-            row["reasons"].append("hiring / self-promotion post" if promo else "nothing to add from the company's positions")
+            row["reasons"].append("hiring / self-promotion post" if (promo or hiring_only)
+                                  else "nothing to add from the company's positions")
         rows.append(row)
     order = {"comment": 0, "quick-take": 1, "react": 2, "skip": 3}
     rows.sort(key=lambda r: (order[r["action"]], -r["score"]))
     return rows
+
+
+# --------------------------------------------------------------- warm leads ---
+def warm_leads(people: list[dict], root=None, icp: Optional[dict] = None) -> dict:
+    """People who replied to the company's position comments, kept only when they
+    fit the ICP. Each person: name, title, company, text (their reply), url (the
+    thread), and optionally pov and connected (bool). Without an ICP on file the
+    list is empty and says why: a guessed ICP turns into DMs to the wrong people."""
+    icp = icp if icp is not None else load_icp(root)
+    memory = _memory()
+    if not icp:
+        return {"leads": [], "held": len(people), "note": "no ICP on file (icp.md): no warm leads until it is filled"}
+    leads, held = [], []
+    for p in people:
+        tier, why = icp_tier(p, icp)
+        rec = {"name": p.get("name", ""), "title": p.get("title", ""), "company": p.get("company", ""),
+               "url": p.get("url", ""), "pov": p.get("pov", ""), "tier": tier, "why": why,
+               "exchange": memory.quote_untrusted(str(p.get("text") or ""), 200),
+               "next": "first DM" if p.get("connected") else "connection note"}
+        if tier == "prospect" and str(p.get("text") or "").strip():
+            leads.append(rec)
+        else:
+            held.append(rec)
+    return {"leads": leads, "held": len(held), "held_people": held,
+            "note": "draft only for leads; held people get a reply in the thread, not a DM"}
+
+
+# ------------------------------------------------------------ results / report ---
+RESULT_KEYS = ("author_replied", "replies", "connection", "profile_visit")
+
+
+def log_result(root, url: str, author_replied: Optional[bool] = None, replies: Optional[int] = None,
+               connection: Optional[bool] = None, profile_visit: Optional[bool] = None) -> str:
+    """Add what a logged comment earned (24-72h later) to its comment-log entry."""
+    path = Path(root) / "comment-log.md"
+    if not path.is_file():
+        raise KeyError("no comment-log.md yet")
+    body = path.read_text(encoding="utf-8")
+    marks = list(re.finditer(r"^## (K-\d+)[ \t]*$", body, re.M))
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(body)
+        block = body[m.start():end]
+        if re.search(r"^- url: " + re.escape(url.strip()) + r"[ \t]*$", block, re.M):
+            block = re.sub(r"^- (?:author_replied|replies|connection|profile_visit): .*\n?", "", block, flags=re.M)
+            add = []
+            for key, value in (("author_replied", author_replied), ("replies", replies),
+                               ("connection", connection), ("profile_visit", profile_visit)):
+                if value is not None:
+                    add.append(f"- {key}: {('yes' if value else 'no') if isinstance(value, bool) else int(value)}")
+            block = block.rstrip("\n") + ("\n" + "\n".join(add) if add else "") + "\n\n"
+            path.write_text((body[:m.start()] + block + body[end:].lstrip("\n")).rstrip("\n") + "\n", encoding="utf-8")
+            return m.group(1)
+    raise KeyError(f"no logged comment for {url}")
+
+
+def report(root, by: str = "pov", min_n: int = MIN_RESULTS) -> list[dict]:
+    """Per position (or signal, or team member): comments, how many have
+    results, author-reply rate, connections. Under `min_n` results is marked
+    too few; 10+ results with no author reply is flagged for retirement."""
+    if by not in ("pov", "signal", "by", "template"):
+        raise ValueError("by must be pov, signal, by or template")
+    groups: dict[str, dict] = {}
+    for e in comment_log(root):
+        g = groups.setdefault(e.get(by) or "(none)", {"group": e.get(by) or "(none)", "comments": 0, "with_results": 0,
+                                                        "author_replies": 0, "replies": 0, "connections": 0,
+                                                        "profile_visits": 0})
+        g["comments"] += 1
+        if any(k in e for k in RESULT_KEYS):
+            g["with_results"] += 1
+            g["author_replies"] += e.get("author_replied") == "yes"
+            g["connections"] += e.get("connection") == "yes"
+            g["profile_visits"] += e.get("profile_visit") == "yes"
+            try:
+                g["replies"] += int(e.get("replies", 0))
+            except ValueError:
+                pass
+    out = []
+    for g in groups.values():
+        n = g["with_results"]
+        g["author_reply_rate"] = round(g["author_replies"] / n, 2) if n else None
+        g["enough"] = n >= min_n
+        g["retire_hint"] = n >= 10 and g["author_replies"] == 0 and g["connections"] == 0
+        out.append(g)
+    out.sort(key=lambda g: (not g["enough"], -(g["author_reply_rate"] or 0), -g["comments"]))
+    return out
 
 
 def render(rows: list[dict], top: Optional[int] = None) -> str:
@@ -287,6 +536,8 @@ def render(rows: list[dict], top: Optional[int] = None) -> str:
     for i, r in enumerate(shown, 1):
         head = f"{i}. [{r['action'].upper()}] {r['score']:.2f}  {r['author'] or '(no author)'}  {r['url']}"
         out.append(head)
+        if r.get("signal"):
+            out.append(f"   SIGNAL {r['signal']} ({'live: respond now' if r.get('signal_live') else 'window closed'})")
         if r["pov"]:
             out.append(f"   position {r['pov']}: {r['stance'][:110]}")
         if r["template"] or r["reaction"]:

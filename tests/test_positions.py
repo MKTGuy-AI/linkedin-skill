@@ -160,6 +160,135 @@ class Ranking(unittest.TestCase):
         self.assertEqual(P.comment_log(self.root)[0]["url"], "https://p1")
 
 
+ICP_TEXT = """# ICP
+- filled: yes
+- titles: facilities manager, energy manager, hvac contractor
+- seniority: director, vp
+- industries:
+- keywords: building performance
+- exclude: student, recruiter
+"""
+
+
+class SignalsIcpTeam(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name)
+        P.add_position(self.root, "Test the ducts before replacing the equipment",
+                       "Up to 30% of conditioned air is lost through duct leaks",
+                       "https://example.com/research", ["duct leakage", "duct leaks", "hvac"], "yes")
+        (self.root / "icp.md").write_text(ICP_TEXT, encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def rank(self, posts, **kw):
+        return P.rank_posts(posts, root=self.root, now=NOW, **kw)
+
+    def test_signals_are_detected(self):
+        names = lambda text, **kw: {s["signal"] for s in P.detect_signals(text, **kw)}
+        self.assertIn("recommendation-request", names("Any recommendations for a duct sealing contractor in Ohio?"))
+        self.assertIn("evaluation", names("We are evaluating alternatives to our current HVAC vendor."))
+        self.assertIn("problem-statement", names("Struggling with comfort complaints on the third floor."))
+        self.assertIn("competitor", names("Just met the RivalCo team.", competitors=["RivalCo"]))
+        self.assertEqual(names("Lovely sunset over the lake."), set())
+
+    def test_live_signal_outranks_the_same_fit_without_one(self):
+        base = dict(author="A", age_hours=1, comments=5, reactions=10)
+        plain = dict(base, url="plain", text="Duct leakage is underrated in older buildings.")
+        ask = dict(base, url="ask", author="B",
+                   text="Any recommendations for a contractor who handles duct leakage in older buildings?")
+        rows = {r["url"]: r for r in self.rank([plain, ask])}
+        self.assertEqual(rows["ask"]["signal"], "recommendation-request")
+        self.assertTrue(rows["ask"]["signal_live"])
+        self.assertGreater(rows["ask"]["score"], rows["plain"]["score"])
+        self.assertEqual(rows["ask"]["action"], "comment")
+
+    def test_closed_window_keeps_only_a_remainder(self):
+        text = "Any recommendations for a contractor who handles duct leakage?"
+        live = self.rank([dict(url="l", author="A", text=text, age_hours=1)])[0]
+        late = self.rank([dict(url="l", author="A", text=text, age_hours=30)])[0]
+        self.assertFalse(late["signal_live"])
+        self.assertLess(late["score"], live["score"])
+
+    def test_signal_lowers_the_fit_needed(self):
+        text = "Any recommendations for a contractor? Our HVAC bills doubled."
+        row = self.rank([dict(url="s", author="A", text=text, age_hours=1)])[0]
+        self.assertIn(row["action"], ("comment", "quick-take"))
+
+    def test_velocity(self):
+        self.assertGreater(P.velocity({"reactions": 200}, 2), P.velocity({"reactions": 4}, 10))
+        self.assertEqual(P.velocity({}, 3), 0.5)
+
+    def test_icp_tiers(self):
+        icp = P.load_icp(self.root)
+        self.assertEqual(P.icp_tier({"title": "Facilities Manager at Mercy Health"}, icp)[0], "prospect")
+        self.assertEqual(P.icp_tier({"title": "VP Marketing"}, icp)[0], "aspirational")
+        self.assertEqual(P.icp_tier({"title": "Recruiter, facilities manager roles"}, icp)[0], "other")
+        self.assertEqual(P.icp_tier({"title": "Barista"}, icp)[0], "other")
+        self.assertEqual(P.icp_tier({"title": "Facilities Manager"}, None)[0], "unknown")
+        self.assertEqual(P.icp_tier({}, icp)[0], "unknown")
+
+    def test_outside_the_icp_is_a_quick_take_at_most(self):
+        row = self.rank([dict(url="x", author="Lou", author_title="Student", age_hours=1, comments=2,
+                              text="Duct leakage and HVAC energy bills came up in class.")])[0]
+        self.assertEqual(row["action"], "quick-take")
+
+    def test_blank_template_is_no_icp(self):
+        blank = (ROOT / "memory.example" / "icp.md").read_text(encoding="utf-8")
+        (self.root / "icp.md").write_text(blank, encoding="utf-8")
+        self.assertIsNone(P.load_icp(self.root))
+
+    def test_ranker_tiers_authors_from_the_icp(self):
+        row = self.rank([dict(url="t", author="Kim", author_title="Energy Manager", age_hours=1,
+                              text="Duct leakage again on our audit.")])[0]
+        self.assertEqual(row["author_tier"], "prospect")
+
+    def test_one_company_comment_per_author_per_day(self):
+        P.log_comment(self.root, "https://other-post", author="Dana Lee", pov="POV-001", by="Sam")
+        rows = self.rank([dict(url="https://new", author="Dana Lee", text="Duct leakage again.", age_hours=1)])
+        self.assertEqual(rows[0]["action"], "skip")
+        self.assertIn("Sam", rows[0]["reasons"][0])
+
+    def test_warm_leads_need_the_icp(self):
+        people = [dict(name="Kim", title="Energy Manager", company="Mercy Health", text="We saw the same on 4 sites.",
+                       url="https://thread"),
+                  dict(name="Lou", title="Student", company="State U", text="Great insight", url="https://thread")]
+        out = P.warm_leads(people, root=self.root)
+        self.assertEqual([l["name"] for l in out["leads"]], ["Kim"])
+        self.assertEqual(out["leads"][0]["next"], "connection note")
+        (self.root / "icp.md").unlink()
+        self.assertEqual(P.warm_leads(people, root=self.root)["leads"], [])
+
+    def test_results_roll_up_per_position(self):
+        for i in range(6):
+            P.log_comment(self.root, f"https://p{i}", author=f"A{i}", pov="POV-001", signal="problem-statement")
+            P.log_result(self.root, f"https://p{i}", author_replied=i < 3, replies=i, connection=i == 0)
+        P.log_comment(self.root, "https://q", author="Z", pov="POV-002")
+        rep = {g["group"]: g for g in P.report(self.root)}
+        self.assertEqual(rep["POV-001"]["with_results"], 6)
+        self.assertEqual(rep["POV-001"]["author_reply_rate"], 0.5)
+        self.assertTrue(rep["POV-001"]["enough"])
+        self.assertFalse(rep["POV-002"]["enough"])
+        self.assertEqual(P.report(self.root, by="signal")[0]["group"], "problem-statement")
+        P.log_result(self.root, "https://p0", author_replied=False)
+        self.assertEqual({g["group"]: g for g in P.report(self.root)}["POV-001"]["author_replies"], 2)
+        with self.assertRaises(KeyError):
+            P.log_result(self.root, "https://never", author_replied=True)
+
+    def test_retire_hint_after_ten_silent_comments(self):
+        for i in range(10):
+            P.log_comment(self.root, f"https://s{i}", author=f"S{i}", pov="POV-001")
+            P.log_result(self.root, f"https://s{i}", author_replied=False, connection=False)
+        self.assertTrue(P.report(self.root)[0]["retire_hint"])
+
+    def test_taxonomy_doc_names_every_signal(self):
+        doc = (ROOT / "references" / "buying-signals.md").read_text(encoding="utf-8")
+        for name, *_ in P.SIGNALS:
+            self.assertIn(f"`{name}`", doc)
+
+
 class Templates(unittest.TestCase):
 
     def test_brand_story_ships_blank_and_is_guarded(self):

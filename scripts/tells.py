@@ -6,6 +6,7 @@
     python3 scripts/tells.py --file - --json < draft.md
     python3 scripts/tells.py --file draft.md --fix > clean.md  # invisible chars, odd spaces, curly quotes
     python3 scripts/tells.py --file draft.md --exit-code      # exit 1 when a blocker is found
+    python3 scripts/tells.py --text "<note>" --kind connect   # connection note: 300 chars, no pitch, no link
 
 The countable half of linkedin-humanizer Pass 1 and of the post audit, run as code
 so the same draft always gets the same findings (rules: skills/linkedin-humanizer/
@@ -48,7 +49,7 @@ def main(argv=None) -> int:
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--file", help="draft file, or - for stdin")
     src.add_argument("--text", help="draft text inline")
-    ap.add_argument("--kind", choices=("post", "comment", "reply"), default="post")
+    ap.add_argument("--kind", choices=("post", "comment", "reply", "connect", "dm"), default="post")
     ap.add_argument("--json", action="store_true", help="machine-readable report")
     ap.add_argument("--fix", action="store_true",
                     help="print the text with invisible characters, odd spaces and curly quotes fixed")

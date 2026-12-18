@@ -82,6 +82,10 @@ two copies of a rule is how the two paths quietly stop agreeing.
 | Approved and published finals become gold | `lib.memory.add_gold` (dedup, `post_id` or `replaces=` text replacement, archive past `gold_keep`); calling it at approval is instruction-only |
 | No ICP from the user, no Prospect tier and no DM-able list | `linkedin-engager-analytics` step 3, instruction-only at run time; evals `engagers-no-icp` (trap) and `engagers-icp-given` (guard), graders in `tests/test_author_memory.py` |
 | Hook picks are logged to choices.md | `lib.memory.log_choice`; calling it is instruction-only, nothing checks it ran |
+| Warm leads, prospect tiers and outreach drafts only for people who fit the ICP; no ICP, no leads | `lib.positions.load_icp` / `icp_tier` / `warm_leads` (blank template counts as no ICP); `tests/test_positions.py` |
+| Outreach earns the pitch: no meeting, demo, price or link in a connection note or first DM | `lib.tells` kinds `connect` / `dm` (`pitch-too-early`, `link` blockers); `tests/test_tells.py`. Running it on every draft is instruction-only |
+| Disagree with the idea, never the person | `lib.tells` `dunk` warning on comments and replies; rewriting is instruction-only |
+| Buying-signal windows and boosts match `buying-signals.md` | `lib.positions.SIGNALS`; `tests/test_positions.py` checks the doc names every signal |
 | positions.md changes only on the author's yes, and every position carries a public source | `lib.positions.add_position` refuses anything else; `tests/test_positions.py` |
 | B2B figures come from the company's public sources (website, own posts, published cases), source shown in the approval card | instruction-only (`b2b-trust-formulas.md`); positions carry their source in code |
 | No second comment on a post, no same position on the same author within 14 days, no brand position on sensitive posts | `lib.positions.rank_posts` with comment-log.md; `tests/test_positions.py`. Logging a comment after it goes out is instruction-only |

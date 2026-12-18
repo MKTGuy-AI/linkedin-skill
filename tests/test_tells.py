@@ -152,6 +152,24 @@ class Invisible(unittest.TestCase):
         self.assertIn("invisible-chars", checks(T.scan(CLEAN.replace("Q3", "Q3\u00a0")), "warning"))
 
 
+class Outreach(unittest.TestCase):
+
+    def test_connection_note_with_a_pitch_or_link_fails(self):
+        rep = T.scan("Hi Dana, can we book a call for a quick demo? https://x.co", kind="connect")
+        self.assertTrue({"pitch-too-early", "link"} <= checks(rep, "blocker"))
+
+    def test_connection_note_over_300_fails(self):
+        self.assertIn("length", checks(T.scan("word " * 70, kind="connect"), "blocker"))
+
+    def test_a_note_that_cites_the_exchange_passes(self):
+        note = ("Dana, your point on return ducts in the attic matched what we logged on 41 jobs this fall. "
+                "Would be good to stay connected.")
+        self.assertEqual(checks(T.scan(note, kind="connect"), "blocker"), set())
+
+    def test_dunking_is_flagged_on_comments(self):
+        self.assertIn("dunk", checks(T.scan("With all due respect, you're wrong here.", kind="comment")))
+
+
 class DocsAgree(unittest.TestCase):
     """The patterns are ported from scrub-rules.md. A group renamed or removed
     there should fail here, so the two files do not drift apart quietly."""

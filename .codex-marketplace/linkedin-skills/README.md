@@ -190,6 +190,20 @@ If you are a founder, the bundle ships a dedicated founder layer. Your real cons
 
 Just tell the Post Writer you are a founder, or ask the Content Planner for a "founder plan," and the skills reach for these first.
 
+## Built for B2B companies
+
+For a company selling to other businesses, or a team posting about its company. The reader is a buying committee, not a feed, so the B2B layer trades reach tactics for credibility and puts the company's point of view where its buyers already are: in the comments of the posts they read.
+
+- **Position comments** (`linkedin-comment-drafter --mode position`). Hand it a batch of posts (URLs, pasted text, or the recent posts of prospects who liked or reshared your content) and `scripts/takes.py rank` scores each one: fit with the company's positions, freshness (the first hour is when a comment is seen), thread size, and author tier. It picks comment, quick take, react-only or skip, then drafts takes that carry one company view as an insight, never a pitch. It skips your own posts, sponsored posts and sensitive ones (grief, layoffs), never comments twice on a post, and does not reuse a position on the same author within 14 days.
+- **Position bank** (`--mode positions`). Built from the company's website and its own posts: each point of view has a stance, one proof and the public link it came from, saved to **positions.md** in your memory only on your yes. Every comment and post takes its figures from there, so a take never states a number the company has not published.
+- **Trust formulas B1-B10** (`references/b2b-trust-formulas.md`): Outcome Ledger, Method in the Open, Standard Decoded, the Messy Middle, Field Note, What We Got Wrong, Cost of Waiting, Questions to Ask Any Vendor, Practitioner Spotlight, Category Point of View. Each is written for one member of the buying committee (economic buyer, technical evaluator, practitioner, procurement, champion), and the file names the four F formulas to use sparingly in B2B.
+- **A B2B edition of the planner**: pillars by committee role (Proof, Method, Field, Point of view, Buying help), every role reached across two weeks, figures with their source link next to each angle.
+- **Prospect lists from likes and shares**: engager analytics with `types=("likers", "reshares")` ranks prospects by reshares first, and those prospects' posts become position-comment targets.
+- **B2B metrics**: `outcomes.py` logs `--icp-engagers` and `--meetings` beside impressions, so the planner optimises for the committee, not the crowd.
+- **A brand story slot** (**brand-story.md** in memory, blank): category view, buying committee and one block per business segment. Fill it and the writer, planner and position builder use it.
+
+Say "B2B plan" to the planner or "find posts to comment on" to the comment drafter.
+
 ## Community skills
 
 Standalone skills built by other people on this bundle's conventions (same voice rules, same approval-card flow, same `Not for X (use Y)` disambiguation). They live in their authors' repos, so the core stays at 12 skills and one read/write pipeline. Install them next to this bundle the same way.

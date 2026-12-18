@@ -1,4 +1,4 @@
-# 7 Comment Templates (2026)
+# 9 Comment Templates (2026)
 
 Each template has a fill-in skeleton, a psychological reason it works, and a real example from the reference library.
 
@@ -11,6 +11,8 @@ Each template has a fill-in skeleton, a psychological reason it works, and a rea
 - T5 - Counter-with-Concession
 - T6 - Quotable-Reframe
 - T7 - Ask-a-Sharper-Question
+- T8 - Position Bridge (`--mode position`)
+- T9 - Quick Take (`--mode position`)
 - Anti-patterns (never ship these)
 - Reaction type heuristics
 - Length & Weight Rules
@@ -147,6 +149,42 @@ curious if you've seen [specific case].
 
 ---
 
+## T8 — Position Bridge
+
+**When to use:** `--mode position`, when the post touches a topic the company has a point of view on and the company's proof (from **positions.md**) adds a number or field fact the post does not have.
+
+**Skeleton:**
+```
+[Name] [the one line from the post you are building on, paraphrased].
+[the company's proof, with its qualifier: "in field tests", "across N jobs", "up to"], which is why [the stance, in plain words].
+[a question that invites the author to compare with what they see]
+```
+
+**Why it works:** The comment stands on its own for a reader who has never heard of the company: it extends the author's point with a fact. The position shows up as a view, not a pitch, and the proof is the reason anyone clicks the commenter's name.
+
+**Rules:** one position per comment; the proof exactly as the source states it (keep "up to"); never the product's name or a link; reads the same if you delete the company from the commenter's headline.
+
+**Example (shape only):**
+> Dana, the point about air quality complaints showing up before anyone checks the ducts lines up with what we see. In the field reports we publish, leaky return ducts in the attic were the first thing found on most of those calls, which is why we test before we recommend new equipment. Do you see the same order on your jobs?
+
+---
+
+## T9 — Quick Take
+
+**When to use:** `--mode position` for a good-fit post that is older, crowded, or from an author you comment on often: worth a short, sharp presence rather than a full comment.
+
+**Skeleton:**
+```
+[one specific sentence: a fact, a field observation or a sharper version of the author's point, tied to the position]
+[optional: four to eight words that land it]
+```
+
+**Length:** 80-180 characters, still 12+ words (shorter gets no ranking weight). One position, no question needed, no product, no link.
+
+**Why it works:** Quick takes are what a person who knows the field leaves in passing. A run of them across the week builds recognition with the same buyers without ever pitching.
+
+---
+
 ## Anti-patterns (never ship these)
 
 - "Great post, [Name]!" — dead on arrival
@@ -168,6 +206,8 @@ curious if you've seen [specific case].
 | T5 Counter-with-Concession | `INTEREST` (never `LIKE` — reads passive) |
 | T6 Quotable-Reframe | `APPRECIATION` |
 | T7 Ask-a-Sharper-Question | `INTEREST` |
+| T8 Position Bridge | `INTEREST` (`PRAISE` on a milestone or award post) |
+| T9 Quick Take | `INTEREST` |
 
 React before commenting, pause 8-15s, then comment. Spacing makes the interaction look human.
 

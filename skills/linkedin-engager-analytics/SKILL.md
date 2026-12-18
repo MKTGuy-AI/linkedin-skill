@@ -59,6 +59,7 @@ Output format (engager roster, tier breakdown, action lists): see `references/ou
    - Comment-drop targets: aspirational tier
    - DM-able: prospect tier, with a one-line DM opener (empty when no ICP was supplied, see step 3) referencing the specific post they engaged with ("Saw you reacted to <post angle>. Curious. Are you currently <ICP problem>?")
 6. **Optional cross-post analysis.** If the user supplied multiple post URLs, deduplicate engagers and flag people who engaged with 2+ posts (highest-intent signal).
+7. **B2B prospect list from likes and shares.** For a company building a prospect list, run step 1 with `types=("likers", "reshares")` across the company's recent posts: a reshare is the stronger signal (they put the post in front of their own network), a like on 2+ posts next. Rank prospects by reshares, then posts engaged with. The list feeds `linkedin-comment-drafter --mode position`: each prospect's own recent posts become candidates tagged `author_tier: prospect`, so the company is seen adding something on their posts before any DM.
 
 ## Inbound-quality signals
 

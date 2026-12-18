@@ -67,6 +67,9 @@ def main(argv=None) -> int:
             # An old copy (references/ or an earlier installed version): still
             # read, but the next update may remove it. Offer to move it.
             print(f"  move it: copy {read} to {write} (run `init` first) so updates cannot lose it")
+    if hasattr(memory, "brand_story_path"):
+        story = memory.brand_story_path(root)
+        print(f"brand-story (read): {story} [{'filled' if memory.is_filled(story) else 'not filled'}]")
     if not loc.exists:
         print("the folder does not exist yet: run `init` before writing")
     return 0

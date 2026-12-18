@@ -188,6 +188,14 @@ def story_bank_path(root: Optional[Path]) -> Path:
     return _personal(root, "story-bank.md")
 
 
+def brand_story_path(root: Optional[Path]) -> Path:
+    """The company's brand story: the memory copy when there is one, else the
+    blank template. It never lives in references/, so there is no older copy."""
+    if root and (Path(root) / "brand-story.md").is_file():
+        return Path(root) / "brand-story.md"
+    return EXAMPLE / "brand-story.md"
+
+
 def profile_target(root: Path) -> Path:
     """Where a new or refreshed Voice Profile is written: the memory folder,
     never references/ (the bundle folder is replaced on every update)."""
@@ -511,7 +519,7 @@ def choices(root: Path) -> list[dict]:
 # hook the author picked; outcomes.md says how it went. Read together, they let
 # the planner prefer what works for this author instead of someone else's corpus.
 METRICS = ("impressions", "reactions", "comments", "reposts", "saves", "profile_views",
-           "followers_gained", "dms", "leads")
+           "followers_gained", "dms", "leads", "meetings", "icp_engagers")
 MIN_EVIDENCE = 3
 
 

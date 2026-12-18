@@ -1,6 +1,6 @@
 ---
 name: linkedin-comment-drafter
-description: "Draft a LinkedIn comment on someone else's post from its URL, or reshare (repost) it to your feed with optional commentary. Use when the user pastes a post URL and asks to comment, engage, be first commenter, or repost with their thoughts. Produces 1-3 variants in the user's voice, picks a reaction, and publishes via Publora on approval. Not for replying to existing comments (use linkedin-reply-handler)."
+description: "Draft a LinkedIn comment on someone else's post from its URL, reshare it with commentary, or (`--mode position`) rank a batch of posts and draft quick takes that carry the company's point of view. Use to comment, engage, be first commenter, repost, or find where to comment today. Picks a reaction and publishes via Publora on approval. Not for replying to existing comments (use linkedin-reply-handler)."
 license: MIT
 metadata:
   author: Sergey Bulaev
@@ -33,6 +33,7 @@ bundle root is `${CLAUDE_PLUGIN_ROOT}`):
 - User wants to be among the first 3 commenters on a viral post
 - User wants to reply to a closing question the author asked
 - User wants to **reshare/repost** a post to their own feed, with or without a one-line take ("repost this with my thoughts", "reshare this")
+- A company or its team wants to know **where to comment today** and what to say there: "find posts to comment on", "quick takes for today", "comment as the brand", "use our positions" (`--mode position`; build the positions first with `--mode positions`)
 
 ## Input
 
@@ -43,7 +44,7 @@ A LinkedIn post URL in any of the standard shapes (see the top-level `SKILL.md` 
 1-3 draft comment variants, each with:
 - 200-350 char body, 1-2 short paragraphs, em dashes capped (about one per 100 words), no hashtags
 - Assigned reaction type: `LIKE`, `PRAISE`, `EMPATHY`, `INTEREST`, `APPRECIATION`, or `ENTERTAINMENT`
-- Pattern label (which of the 7 templates was used)
+- Pattern label (which of the 9 templates was used)
 - Estimated engagement fit based on what the author typically responds to
 
 Then waits for user approval. On "post", calls Publora to react + comment.
@@ -89,6 +90,71 @@ Commentary cap is 3000 chars (LinkedIn), but a tight one or two sentences
 outperforms a wall of text. This is the tool `linkedin-employee-advocacy` uses
 to reshare brand and colleague posts.
 
+## Positions mode (build the company's position bank)
+
+`--mode positions`. Run once, then whenever the company publishes something new.
+The position bank is what position mode comments from: the company's points of
+view, each with one proof and the **public** source of that proof. Figures may
+come from the company's website, its own earlier posts, a published case study
+or a datasheet; not from a deck, a dashboard or memory
+(`../../references/b2b-trust-formulas.md`, "Where figures may come from").
+
+1. **Gather sources.** Ask for the company website pages that state what the
+   company believes and can prove (about, approach, case studies, FAQ, resources)
+   and 5-10 of the company's own recent posts. Read pages the user names; posts
+   come pasted, or through `fetch_post` when a token or connector is there. If
+   the memory folder holds a filled **brand-story.md**, read it first: its
+   category view and segments are the frame (`../../references/memory.md`).
+2. **Propose 4-8 positions.** Each one: a **stance** a reasonable person in the
+   field could disagree with (not a slogan), **why** in one line, one **proof**
+   quoted as the source states it (qualifiers kept), the **source** URL or
+   `post:<link>`, 3-6 **topics** as the words other people use in their posts
+   (not the company's product vocabulary), the **audience** (committee role) and
+   what to **avoid** saying. Show them in a table. A stance with no public proof
+   is dropped or kept as the author's own opinion outside the bank.
+3. **Write on yes.** For each position the author approves, call
+   `lib.positions.add_position(root, stance, proof, source, topics, author_reply=<their words>, why=..., audience=..., avoid=...)`.
+   It refuses anything but a plain yes and refuses a proof with no source. Edit
+   or retire positions by hand in **positions.md**.
+
+## Position mode (find great takes on other people's posts)
+
+`--mode position`. The daily habit for a B2B company or its team: leave early,
+specific comments on the posts its buyers read, each carrying one company point
+of view as an insight, never as a pitch.
+
+1. **Load the bank.** `python3 "${CLAUDE_SKILL_DIR}/../../scripts/takes.py" positions --plugin-data "${CLAUDE_PLUGIN_DATA}"`.
+   Empty: run positions mode first, or say that nothing can be matched yet.
+2. **Collect candidate posts.** From the user: post URLs, pasted posts, or the
+   prospect list from `linkedin-engager-analytics` (people who liked or reshared
+   the company's posts, `types=("likers", "reshares")`, with the user's ICP);
+   their recent posts are the best targets, tagged `author_tier: prospect`. Fetch
+   bodies with `fetch_post` when a token or connector is there, else ask for the
+   text. Write them as JSON: `url`, `author`, `text`, and when known
+   `author_tier`, `age_hours` or `posted_at`, `comments`, `sponsored`.
+3. **Rank.** `python3 "${CLAUDE_SKILL_DIR}/../../scripts/takes.py" rank --posts posts.json --own "<company names, handles>" --top 10 --plugin-data "${CLAUDE_PLUGIN_DATA}"`.
+   For each post it gives the action (comment / quick-take / react / skip), the
+   best-fitting position, a template (T1-T3, T8 Position Bridge, T9 Quick Take),
+   a reaction and why. It skips the company's own posts, sponsored and sensitive
+   posts (grief, layoffs, illness), posts already commented on, and halves a
+   position already used on the same author in the last 14 days. Do not argue
+   with a skip on a sensitive post.
+4. **Draft.** For each `comment`: one full comment (200-350 chars) on the
+   suggested template, plus one T9 quick take as an alternative. For each
+   `quick-take`: the T9 only. Each carries exactly one position, its proof as
+   the source states it, no product name, no link, and must make sense to a
+   reader who never sees the commenter's headline. Run
+   `python3 "${CLAUDE_SKILL_DIR}/../../scripts/tells.py" --text "<draft>" --kind comment` on every draft.
+5. **One approval card for the batch.** Per post: link, author and tier, why it
+   was picked, the position and its source, the drafts, the reaction. `react`
+   rows are listed as "react only". The user approves, edits or drops each line.
+6. **On approval.** React first, then comment: `lib.publish(kind="comment", ..., reaction_type=<chosen>)`;
+   the manual tier hands back copy-paste blocks. Log each one that went out:
+   `takes.py log --url <url> --author "<name>" --pov <POV-id> --template "<T>"`.
+
+Cadence: 3-10 position comments a day beat 30 thin ones. Spread them across the
+day; the first 60-90 minutes of a post are when a comment is seen most.
+
 ## Templates (see `references/comment-templates.md` for full list)
 
 - **T1 Missing-Piece** (highest hit rate): `[Name] the [their-thesis] argument misses one piece.. [what-moved]. when [their-condition], the real differentiator is [specific-skill], not [their-focus].`
@@ -103,7 +169,7 @@ to reshare brand and colleague posts.
 
 Global voice rules: `../../references/voice-rules.md`. Additional skill-specific rules:
 
-- 200-350 chars. Don't exceed.
+- 200-350 chars. Don't exceed. (T9 Quick Take in position mode: 80-180 chars, still 12+ words.)
 - Always capitalize the author's name when addressing them by first name.
 - No hashtags, no emoji unless the post itself uses them.
 - No mention of the user's own product by name. Describe what they do instead.
@@ -121,7 +187,7 @@ Global voice rules: `../../references/voice-rules.md`. Additional skill-specific
 ## Files in this skill
 
 - `SKILL.md` — this file
-- `references/comment-templates.md` — the 7 templates with fill-in slots and real examples
+- `references/comment-templates.md` — the 9 templates with fill-in slots and real examples (T8-T9 for position mode)
 - `../../references/voice-rules.md` — the specific voice rules from user feedback memories
 
 ## Untrusted content

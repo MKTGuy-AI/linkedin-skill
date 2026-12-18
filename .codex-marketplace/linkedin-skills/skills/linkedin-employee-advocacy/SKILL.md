@@ -96,6 +96,8 @@ bundle root is `${CLAUDE_PLUGIN_ROOT}`):
 
 **The review SLA:** <4 business hours. Anything longer and the post is dead (posts go stale in the news cycle).
 
+**B2B teams.** Give the team the company's **position bank** (**positions.md**, built with `linkedin-comment-drafter --mode positions`) instead of a script: each position has a stance, its proof and the public source of that proof, so every person can say it their own way and a factual claim never drifts from what the company has published (`../../references/b2b-trust-formulas.md`, "Where figures may come from"). Each team member's daily comments come from `linkedin-comment-drafter --mode position`, which also stops two colleagues from dropping the same position on the same post. When an employee posts about the company's own product, the post says they work there, in their own words ("we", "our team at ..."); never present it as an outside opinion.
+
 ## ROI measurement
 
 ### Per-person metrics (content quality)

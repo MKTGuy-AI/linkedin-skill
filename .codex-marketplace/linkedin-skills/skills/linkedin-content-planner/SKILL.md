@@ -106,6 +106,25 @@ When the whole plan is for a **founder** building trust with investors, hires, a
 
 Same guardrails apply: 3-5 posts/week, no pillar above 60%, no formula repeated inside 7 days, spread the goal across the week. Ask the user "founder plan or general plan?" when the audience is a founder building a company, and default to this set if they say founder.
 
+## B2B edition (buying-committee pillar set)
+
+When the plan is for a **company selling to other businesses** (a brand page, or employees posting about their company), plan against the buying committee instead of reach. Roles, formulas B1-B10 and the sourcing rule: `../../references/b2b-trust-formulas.md`. Ask "company / B2B plan, founder plan or general plan?" when it is not obvious, and default to this set if they say B2B.
+
+| Pillar | Share | Reader (committee role) | Preferred formulas |
+|---|---|---|---|
+| **Proof** (outcomes, cases with the messy middle) | 25-30% | economic buyer, champion | B1, B4, F7, F19 |
+| **Method** (how the work is done, tested, measured) | 20-25% | technical evaluator | B2, B3, B6, F17 |
+| **Field** (what practitioners see on real jobs) | 20-25% | practitioner | B5, B9, B6 |
+| **Point of view** (where the category is wrong) | 15-20% | champion | B10, F10, F20 |
+| **Buying help** (questions, standards, cost of waiting) | 10-15% | procurement, economic buyer | B8, B3, B7 |
+
+B2B guardrails, on top of the ones above:
+- Every committee role is reached at least once across two weeks.
+- At most one of F2, F6, F9, F13 in two weeks (`../../references/b2b-trust-formulas.md` says when each is acceptable).
+- Every figure in an angle comes from the company's website, its own earlier posts or a published case, with the link written next to it in the plan. No link: mark the angle `[SOURCE?]`.
+- The week's goal is ICP engagement, not reach: run the outcomes report with `--metric icp_engagers` (or `meetings`) in the step above when those are logged.
+- Daily comment targets come from `linkedin-comment-drafter --mode position`: it ranks posts by fit with the company's positions, freshness and author (prospects from `linkedin-engager-analytics` first) and drafts the takes.
+
 ## Goal mix (balance the week, not just the pillars)
 
 Every formula earns a primary reaction: comments, reposts, likes, or saves (see `../../references/hook-formulas.md` "Engagement-goal split"). A week that is all comment-bait or all repost-bait reads as engineered and flattens reach. Spread the goals across the week:

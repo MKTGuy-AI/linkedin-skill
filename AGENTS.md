@@ -142,6 +142,12 @@ otherwise.
   template is `memory.example/`; filled memory (`linkedin-memory/`, `memory/`)
   is gitignored. `references/voice-profile.md` and `story-bank.md` stay
   readable as before.
+- **B2B layer (local, no network):** `lib/positions.py` + `scripts/takes.py`
+  (position bank `positions.md`, written only through `add_position` on the
+  author's yes and only with a public source; `comment-log.md`; `rank_posts`, a
+  deterministic ranker for position comments). Content rules live in
+  `references/b2b-trust-formulas.md`; `memory.example/brand-story.md` ships blank
+  and is guarded by `check_no_secrets.py` like the Voice Profile.
 - **Tell scanner (local, no network):** `lib/tells.py` + `scripts/tells.py`
   run the countable half of `skills/linkedin-humanizer/references/scrub-rules.md`
   and the audit checklist as code. When a catalog changes in scrub-rules.md,
